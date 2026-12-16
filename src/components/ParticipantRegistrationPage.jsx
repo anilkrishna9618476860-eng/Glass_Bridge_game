@@ -1,9 +1,52 @@
 import React, { useState } from 'react';
-import { ArrowRight, CheckSquare, Square, ClipboardList } from 'lucide-react';
+import { ArrowRight, ClipboardList, AlertCircle, Loader2 } from 'lucide-react';
 import { PARTICIPANT_FORM_URL } from '../config/forms';
 
+const REGISTRATION_ERROR_MESSAGE =
+  'Registration not completed! Please fill in and submit all required fields to enter The Glass Bridge Challenge.';
+
 export default function ParticipantRegistrationPage({ onEnterGame }) {
-  const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [email, setEmail] = useState('');
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const handleVerifyAndEnter = async (e) => {
+    e.preventDefault();
+    const trimmedEmail = email.trim().toLowerCase();
+
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setErrorMessage(REGISTRATION_ERROR_MESSAGE);
+      return;
+    }
+
+    setIsVerifying(true);
+    setErrorMessage('');
+
+    try {
+      const response = await fetch('/api/verify-registration', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmedEmail }),
+      });
+
+      if (!response.ok) {
+        setErrorMessage(REGISTRATION_ERROR_MESSAGE);
+        return;
+      }
+
+      const data = await response.json();
+      if (data?.verified === true) {
+        sessionStorage.setItem('gb_registration_verified', 'true');
+        onEnterGame();
+      } else {
+        setErrorMessage(REGISTRATION_ERROR_MESSAGE);
+      }
+    } catch {
+      setErrorMessage(REGISTRATION_ERROR_MESSAGE);
+    } finally {
+      setIsVerifying(false);
+    }
+  };
 
   return (
     <div className="min-h-screen w-full bg-[#06030a] text-white flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 relative overflow-y-auto">
@@ -18,7 +61,8 @@ export default function ParticipantRegistrationPage({ onEnterGame }) {
             PARTICIPANT REGISTRATION
           </h1>
           <p className="font-tech text-sm sm:text-base text-pink-200/90 max-w-xl">
-            Complete and submit the registration form below before entering the Glass Bridge Game.
+            Complete and submit all required fields in the registration form below, then verify
+            your submission to enter The Glass Bridge Challenge.
           </p>
         </div>
 
@@ -34,35 +78,57 @@ export default function ParticipantRegistrationPage({ onEnterGame }) {
           </iframe>
         </div>
 
-        {/* Reliable confirmation step (cross-origin iframe submission cannot be auto-detected) */}
-        <div className="flex flex-col items-center gap-4 pt-2 border-t border-white/10">
-          <button
-            type="button"
-            onClick={() => setHasSubmitted((prev) => !prev)}
-            className="inline-flex items-center gap-2.5 text-sm sm:text-base text-pink-100 hover:text-white cursor-pointer select-none"
-          >
-            {hasSubmitted ? (
-              <CheckSquare className="w-5 h-5 text-pink-400 shrink-0" />
-            ) : (
-              <Square className="w-5 h-5 text-pink-400/70 shrink-0" />
-            )}
-            <span>I have completed and submitted the Participant Registration Form above</span>
-          </button>
+        {/* Backend Submission Verification */}
+        <form
+          onSubmit={handleVerifyAndEnter}
+          className="flex flex-col items-center gap-4 pt-4 border-t border-white/10"
+        >
+          <div className="w-full max-w-md">
+            <label
+              htmlFor="registration-email"
+              className="block text-xs sm:text-sm font-tech text-pink-200 mb-1.5 text-left"
+            >
+              Enter the Email you submitted in the form above:
+            </label>
+            <input
+              id="registration-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (errorMessage) setErrorMessage('');
+              }}
+              placeholder="participant@example.com"
+              className="w-full px-4 py-3 rounded-xl bg-black/50 border border-pink-500/40 text-white placeholder-white/40 focus:outline-none focus:border-pink-400 text-sm sm:text-base"
+            />
+          </div>
+
+          {errorMessage && (
+            <div className="w-full max-w-lg flex items-start gap-2.5 p-3.5 rounded-xl bg-red-500/15 border border-red-400/50 text-red-200 text-xs sm:text-sm text-left">
+              <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
           <button
-            type="button"
-            disabled={!hasSubmitted}
-            onClick={onEnterGame}
-            className={`neon-btn inline-flex items-center gap-3 px-8 py-3.5 rounded-2xl font-display font-bold tracking-[0.18em] text-sm sm:text-base transition-opacity ${
-              hasSubmitted
-                ? 'text-white cursor-pointer opacity-100'
-                : 'text-white/50 cursor-not-allowed opacity-50'
-            }`}
+            type="submit"
+            disabled={isVerifying}
+            className="neon-btn inline-flex items-center gap-3 px-8 py-3.5 rounded-2xl font-display font-bold tracking-[0.16em] text-white text-sm sm:text-base cursor-pointer disabled:opacity-60 disabled:cursor-wait"
           >
-            ENTER THE GLASS BRIDGE
-            <ArrowRight className="w-5 h-5" />
+            {isVerifying ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                VERIFYING REGISTRATION...
+              </>
+            ) : (
+              <>
+                ENTER THE GLASS BRIDGE
+                <ArrowRight className="w-5 h-5" />
+              </>
+            )}
           </button>
-        </div>
+        </form>
       </div>
     </div>
   );

@@ -26,7 +26,9 @@ function formatTimer(totalSeconds) {
 }
 
 export default function App() {
-  const [isRegistered, setIsRegistered] = useState(false);
+  const [isRegistered, setIsRegistered] = useState(
+    () => sessionStorage.getItem('gb_registration_verified') === 'true'
+  );
   const [activePage, setActivePage] = useState('home'); // 'home' | 'how-to-play' | 'about' | 'game'
   const [isMuted, setIsMuted] = useState(false);
 
