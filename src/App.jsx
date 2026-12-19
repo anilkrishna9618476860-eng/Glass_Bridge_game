@@ -48,6 +48,7 @@ export default function App() {
   const [activeExitWarning, setActiveExitWarning] = useState(null); // null | 1 | 2
   const [feedbackDismissed, setFeedbackDismissed] = useState(false);
   const gameTimersRef = useRef([]);
+  const gameDeadlineRef = useRef(null);
   const timeExpiredHandledRef = useRef(false);
   const exitCountRef = useRef(0);
   const isAwayRef = useRef(false);
@@ -69,6 +70,7 @@ export default function App() {
 
   const resetGame = useCallback(() => {
     clearGameTimers();
+    gameDeadlineRef.current = Date.now() + INITIAL_TIME_SECONDS * 1000;
     timeExpiredHandledRef.current = false;
     exitCountRef.current = 0;
     isAwayRef.current = false;
@@ -175,6 +177,7 @@ export default function App() {
         activeExitWarning !== null ||
         isFalling ||
         isTransitioning ||
+        lives <= 0 ||
         timeLeft <= 0 ||
         rowIdx !== currentRow ||
         brokenPanels[`${rowIdx}-${side}`]
@@ -227,8 +230,10 @@ export default function App() {
         setBrokenPanels((prev) => ({ ...prev, [`${rowIdx}-${side}`]: true }));
         setIsFalling(true);
 
-        if (lives > 0) {
-          setLives((prev) => Math.max(0, prev - 1));
+        const nextLives = Math.max(0, lives - 1);
+        setLives(nextLives);
+
+        if (nextLives > 0) {
           const tRecover = setTimeout(() => {
             setIsFalling(false);
             setPlayerRow(prevPlayerRow);
@@ -312,16 +317,31 @@ export default function App() {
     };
   }, [activePage, gameStatus, playerRow, registerExitViolation]);
 
-  // 45-minute countdown timer while actively playing
+  // Continuous 45-minute countdown timer from game start until completion or elimination
+  const isTimerRunning =
+    activePage === 'game' &&
+    gameStatus === 'playing' &&
+    playerRow < TOTAL_ROWS &&
+    lives > 0;
+
   useEffect(() => {
-    if (activePage !== 'game' || gameStatus !== 'playing' || playerRow >= TOTAL_ROWS) {
+    if (!isTimerRunning) {
       return;
     }
-    const intervalId = setInterval(() => {
-      setTimeLeft((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
+    if (gameDeadlineRef.current === null) {
+      gameDeadlineRef.current = Date.now() + INITIAL_TIME_SECONDS * 1000;
+    }
+    const tick = () => {
+      const remaining = Math.max(
+        0,
+        Math.ceil((gameDeadlineRef.current - Date.now()) / 1000)
+      );
+      setTimeLeft((prev) => (prev === remaining ? prev : remaining));
+    };
+    tick();
+    const intervalId = setInterval(tick, 250);
     return () => clearInterval(intervalId);
-  }, [activePage, gameStatus, playerRow]);
+  }, [isTimerRunning]);
 
   // Trigger glass break, realistic fall, and TIME'S UP! Game Over when timer reaches 00:00
   useEffect(() => {
@@ -330,7 +350,9 @@ export default function App() {
       activePage !== 'game' ||
       gameStatus !== 'playing' ||
       playerRow >= TOTAL_ROWS ||
-      timeExpiredHandledRef.current
+      lives <= 0 ||
+      timeExpiredHandledRef.current ||
+      exitEliminatedRef.current
     ) {
       return;
     }
@@ -359,6 +381,7 @@ export default function App() {
       activePage !== 'game' ||
       gameStatus !== 'playing' ||
       activeExitWarning !== null ||
+      lives <= 0 ||
       timeLeft <= 0 ||
       isFalling ||
       isTransitioning
@@ -378,6 +401,7 @@ export default function App() {
     activePage,
     gameStatus,
     activeExitWarning,
+    lives,
     timeLeft,
     isFalling,
     isTransitioning,
