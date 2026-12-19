@@ -1,31 +1,44 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { PARTICIPANT_FORM_URL } from '../config/forms';
 
 export default function ParticipantRegistrationPage({ onEnterGame }) {
+  const [isFormSubmitted, setIsFormSubmitted] = useState(false);
+  const hasInitialLoadRef = useRef(false);
+  const initialLoadTimeRef = useRef(0);
+
+  const handleIframeLoad = () => {
+    if (!hasInitialLoadRef.current) {
+      hasInitialLoadRef.current = true;
+      initialLoadTimeRef.current = Date.now();
+      return;
+    }
+
+    // Ignore immediate double-load/redirect events during initial form mount
+    if (Date.now() - initialLoadTimeRef.current > 1000) {
+      setIsFormSubmitted(true);
+    }
+  };
+
   const handleEnterGame = () => {
+    if (!isFormSubmitted) {
+      return;
+    }
     sessionStorage.setItem('gb_registration_verified', 'true');
     onEnterGame();
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#06030a] text-white flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 relative overflow-y-auto">
-      <div className="fixed inset-0 bg-[radial-gradient(circle_at_top,rgba(255,42,133,0.18)_0%,rgba(5,2,8,0.92)_65%)] pointer-events-none" />
+    <div className="fixed inset-0 flex flex-col bg-[#06030a] overflow-hidden">
+      <iframe
+        src={PARTICIPANT_FORM_URL}
+        title="Participant Registration Form"
+        className="flex-1 w-full h-full border-0"
+        onLoad={handleIframeLoad}
+      />
 
-      <div className="relative z-10 w-full max-w-3xl glass-panel-strong rounded-3xl p-5 sm:p-8 border border-pink-500/40 shadow-[0_0_60px_rgba(255,42,133,0.22)]">
-        {/* Responsive Google Form Embed */}
-        <div className="w-full rounded-2xl overflow-hidden border border-white/15 bg-white/5 mb-6">
-          <iframe
-            src={PARTICIPANT_FORM_URL}
-            title="Participant Registration Form"
-            className="w-full h-[460px] sm:h-[540px] border-0"
-            loading="lazy"
-          >
-            Loading…
-          </iframe>
-        </div>
-
-        <div className="flex justify-center pt-2 border-t border-white/10">
+      {isFormSubmitted && (
+        <div className="shrink-0 flex justify-center py-4 px-4 bg-[#06030a] border-t border-white/10">
           <button
             type="button"
             onClick={handleEnterGame}
@@ -35,7 +48,7 @@ export default function ParticipantRegistrationPage({ onEnterGame }) {
             <ArrowRight className="w-5 h-5" />
           </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }
