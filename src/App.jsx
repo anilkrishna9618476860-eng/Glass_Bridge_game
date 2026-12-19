@@ -158,6 +158,9 @@ export default function App() {
   };
 
   const handleStartGame = () => {
+    if (gameStatus === 'eliminated') {
+      return;
+    }
     soundEngine.playClick();
     soundEngine.startSuspenseBGM();
     resetGame();
@@ -599,7 +602,6 @@ export default function App() {
           rowReached={currentRow}
           totalRows={TOTAL_ROWS}
           reason={gameOverReason}
-          onTryAgain={handleStartGame}
         />
       )}
 
