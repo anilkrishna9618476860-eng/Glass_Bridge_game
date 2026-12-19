@@ -73,6 +73,49 @@ function ShatteredShards({ position }) {
   );
 }
 
+// Visually fit & wrap long answer text strictly inside a glass panel
+function getPanelTextLayout(rawLabel, isLocked) {
+  const text = String(rawLabel);
+  if (isLocked) {
+    return { text, fontSize: 0.22 };
+  }
+
+  let formatted = text;
+  if (text.length > 10 && text.includes(',')) {
+    const parts = text.split(',');
+    const mid = Math.ceil(parts.length / 2);
+    const lines = [];
+    let current = '';
+    for (let i = 0; i < parts.length; i++) {
+      const piece = i < parts.length - 1 ? `${parts[i]},` : parts[i];
+      if (current && (current.length + piece.length > 11 || (i === mid && parts.length > 2))) {
+        lines.push(current);
+        current = piece;
+      } else {
+        current += piece;
+      }
+    }
+    if (current) lines.push(current);
+    formatted = lines.join('\n');
+  }
+
+  const maxLineLen = Math.max(...formatted.split('\n').map((line) => line.length));
+  const fontSize =
+    maxLineLen <= 3
+      ? 0.42
+      : maxLineLen <= 5
+        ? 0.34
+        : maxLineLen <= 7
+          ? 0.28
+          : maxLineLen <= 9
+            ? 0.24
+            : maxLineLen <= 12
+              ? 0.21
+              : 0.16;
+
+  return { text: formatted, fontSize };
+}
+
 // Single glass panel in a row
 function GlassPanel({
   position,
@@ -85,6 +128,10 @@ function GlassPanel({
 }) {
   const [hovered, setHovered] = useState(false);
   const meshRef = useRef();
+  const labelLayout = useMemo(
+    () => (label ? getPanelTextLayout(label, isLocked) : null),
+    [label, isLocked]
+  );
 
   useFrame((state) => {
     if (!meshRef.current || isBroken) return;
@@ -164,18 +211,22 @@ function GlassPanel({
       </mesh>
 
       {/* Output / Status label directly ON the glass panel */}
-      {label && (
+      {labelLayout && (
         <Text
           position={[0, PANEL_HEIGHT / 2 + 0.02, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
-          fontSize={isLocked ? 0.22 : 0.42}
+          fontSize={labelLayout.fontSize}
+          maxWidth={PANEL_WIDTH - 0.24}
+          lineHeight={1.15}
+          textAlign="center"
+          overflowWrap="break-word"
           color={isLocked ? '#9d4edd' : '#ffffff'}
           anchorX="center"
           anchorY="middle"
-          outlineWidth={0.02}
+          outlineWidth={Math.min(0.02, labelLayout.fontSize * 0.05)}
           outlineColor="#ff007f"
         >
-          {label}
+          {labelLayout.text}
         </Text>
       )}
 
